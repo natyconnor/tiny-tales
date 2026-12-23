@@ -1,6 +1,4 @@
 import type { IncomingMessage, ServerResponse } from "http";
-import { generateText } from "ai";
-import { z } from "zod";
 import {
   resolveImageModelId,
   resolveTextModelId,
@@ -8,13 +6,11 @@ import {
 import { createImageProxyToken } from "./imageProxyToken.js";
 import { getStoryBudget, hasGatewayAuth } from "./storyBudget.js";
 import { getPhonicsStage } from "./phonics/stages.js";
-import { buildRepairHint, findIllegalWords } from "./phonics/validate.js";
 import {
-  buildArtUserPrompt,
-  buildStoryUserPrompt,
-  injectImagePrompt,
-  STORY_SYSTEM_PROMPT,
-} from "./phonics/prompts.js";
+  planIllustrations,
+  writeStory,
+  type StoryDraft,
+} from "./phonics/_storyPipeline.js";
 
 interface VercelRequest extends IncomingMessage {
   query: Record<string, string | string[]>;
@@ -33,19 +29,6 @@ interface RequestBody {
   model?: string;
   imageModel?: string;
 }
-
-const storyResponseSchema = z.object({
-  title: z.string().optional(),
-  story: z.string().optional(),
-  pages: z
-    .array(z.union([z.string(), z.object({ text: z.string() })]))
-    .optional(),
-});
-
-const artResponseSchema = z.object({
-  characters: z.record(z.string(), z.string()).optional(),
-  imagePrompts: z.array(z.string()).optional(),
-});
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const startTime = Date.now();
@@ -106,69 +89,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     log(`Using image model: ${imageModelName}`);
     log(`Phonics stage: ${stage.name}`);
 
-    const storyPrompt = buildStoryUserPrompt(topic, stage);
-    log("Generating story pages...");
-
-    let storyRaw = "";
+    let story: StoryDraft;
     try {
-      const result = await generateText({
-        model: modelName,
-        system: STORY_SYSTEM_PROMPT,
-        prompt: storyPrompt,
-        temperature: 0.5,
-      });
-      storyRaw = result.text.trim();
-      log(`Story model responded (${result.usage?.totalTokens ?? "?"} tokens)`);
+      story = await writeStory({ model: modelName, topic, stage, log });
     } catch (error) {
       return handleGatewayError(res, error, log);
     }
-
-    let { title, pages } = normalizeStory(storyRaw, topic);
-    let storyText = joinPages(pages);
-    let repaired = false;
-
-    const firstIllegal = findIllegalWords(storyText, stage);
-    if (firstIllegal.length > 0) {
-      log(
-        `Illegal words: ${firstIllegal.map((item) => item.word).join(", ")}`
-      );
-      const repairHint = buildRepairHint(firstIllegal);
-      try {
-        const repairResult = await generateText({
-          model: modelName,
-          system: STORY_SYSTEM_PROMPT,
-          prompt: buildStoryUserPrompt(topic, stage, repairHint),
-          temperature: 0.3,
-        });
-        const repairedStory = normalizeStory(repairResult.text.trim(), topic);
-        const repairedText = joinPages(repairedStory.pages);
-        const stillIllegal = findIllegalWords(repairedText, stage);
-        if (
-          stillIllegal.length < firstIllegal.length ||
-          stillIllegal.length === 0
-        ) {
-          title = repairedStory.title;
-          pages = repairedStory.pages;
-          storyText = repairedText;
-          repaired = true;
-          log(
-            stillIllegal.length === 0
-              ? "Repair pass cleared illegal words"
-              : `Repair pass reduced illegal words to: ${stillIllegal
-                  .map((item) => item.word)
-                  .join(", ")}`
-          );
-        } else {
-          log("Repair pass did not improve the story; keeping first draft");
-        }
-      } catch (error) {
-        log(
-          `Repair pass skipped: ${
-            error instanceof Error ? error.message : String(error)
-          }`
-        );
-      }
-    }
+    const { title, pages } = story;
 
     log(`Title: "${title}"`);
     log(`Pages: ${pages.length}`);
@@ -178,16 +105,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     try {
       log("Generating illustration prompts...");
-      const artResult = await generateText({
-        model: modelName,
-        prompt: buildArtUserPrompt(title, pages),
-        temperature: 0.6,
-      });
-      const art = normalizeArt(artResult.text.trim());
+      const art = await planIllustrations({ model: modelName, title, pages });
       characters = art.characters;
-      imagePrompts = pages.map((page, index) =>
-        injectImagePrompt(art.imagePrompts[index] || page, characters)
-      );
+      imagePrompts = art.imagePrompts;
       log(
         `Art model responded with ${Object.keys(characters).length} characters and ${imagePrompts.length} prompts`
       );
@@ -208,7 +128,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     return res.status(200).json({
       title,
-      story: storyText,
+      story: story.text,
       pages,
       characters,
       imagePrompts,
@@ -221,10 +141,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         textApi: "ai-gateway",
         gatewayConfigured: hasGatewayAuth(),
         phonicsStage: stage.name,
-        repaired,
+        repaired: story.repaired,
         ...(isDevMode && {
-          fullPrompt: storyPrompt,
-          rawResponse: storyRaw,
+          fullPrompt: story.prompt,
+          rawResponse: story.raw,
         }),
       },
     });
@@ -244,118 +164,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       )}`,
     });
   }
-}
-
-function parseJsonObject(text: string): unknown | null {
-  try {
-    return JSON.parse(text);
-  } catch {
-    const stripped = text
-      .replace(/^```(?:json)?\s*/i, "")
-      .replace(/\s*```$/i, "")
-      .trim();
-    try {
-      return JSON.parse(stripped);
-    } catch {
-      const start = stripped.indexOf("{");
-      const end = stripped.lastIndexOf("}");
-      if (start >= 0 && end > start) {
-        try {
-          return JSON.parse(stripped.slice(start, end + 1));
-        } catch {
-          return null;
-        }
-      }
-      return null;
-    }
-  }
-}
-
-function normalizeStory(
-  raw: string,
-  fallbackTitle: string
-): { title: string; pages: string[] } {
-  const parsed = parseJsonObject(raw);
-  const result = storyResponseSchema.safeParse(parsed);
-
-  let title = fallbackTitle;
-  let pages: string[] = [];
-
-  if (result.success) {
-    if (result.data.title?.trim()) {
-      title = result.data.title.trim();
-    }
-    if (result.data.pages && result.data.pages.length > 0) {
-      pages = result.data.pages
-        .map((page) => (typeof page === "string" ? page : page.text).trim())
-        .filter(Boolean);
-    } else if (result.data.story?.trim()) {
-      pages = splitIntoPages(result.data.story.trim(), 4);
-    }
-  }
-
-  if (pages.length === 0) {
-    pages = splitIntoPages(raw, 4);
-  }
-
-  while (pages.length < 4) {
-    pages.push(pages[pages.length - 1] || "");
-  }
-
-  return { title, pages: pages.slice(0, 4) };
-}
-
-function normalizeArt(raw: string): {
-  characters: Record<string, string>;
-  imagePrompts: string[];
-} {
-  const parsed = parseJsonObject(raw);
-  const result = artResponseSchema.safeParse(parsed);
-  if (!result.success) {
-    return { characters: {}, imagePrompts: [] };
-  }
-
-  return {
-    characters: result.data.characters ?? {},
-    imagePrompts: (result.data.imagePrompts ?? [])
-      .map((prompt) => prompt.trim())
-      .filter(Boolean)
-      .slice(0, 4),
-  };
-}
-
-function joinPages(pages: string[]): string {
-  return pages.map((page) => page.trim()).filter(Boolean).join("\n\n");
-}
-
-function splitIntoPages(text: string, count: number): string[] {
-  const paragraphs = text
-    .split(/\n\n+/)
-    .map((part) => part.trim())
-    .filter(Boolean);
-  if (paragraphs.length >= 2) {
-    return paragraphs.slice(0, count);
-  }
-
-  const sentences = text
-    .split(/(?<=[.!?])\s+/)
-    .map((part) => part.trim())
-    .filter(Boolean);
-  if (sentences.length === 0) return [text.trim()].filter(Boolean);
-
-  const pages: string[] = [];
-  const base = Math.max(1, Math.floor(sentences.length / count));
-  let index = 0;
-  for (let i = 0; i < count && index < sentences.length; i += 1) {
-    const remainingPages = count - i;
-    const remainingSentences = sentences.length - index;
-    const take = i === count - 1
-      ? remainingSentences
-      : Math.max(1, Math.min(base, remainingSentences - remainingPages + 1));
-    pages.push(sentences.slice(index, index + take).join(" "));
-    index += take;
-  }
-  return pages;
 }
 
 function buildImageProxyUrl(prompt: string, model: string): string {

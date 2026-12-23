@@ -1,0 +1,110 @@
+{
+  "alibaba/qwen3.7-flash": {
+    "choice": "maybe",
+    "note": "",
+    "updatedAt": "2026-12-23T22:54:52.172Z",
+    "basedOn": [
+      "7b336df0ff37638052b9",
+      "7bb7ca5be6ac225b582f",
+      "39a067d6fbb0cabb1713",
+      "1db85fbb0892afa07ab7",
+      "398565b2a81db0ba9099"
+    ]
+  },
+  "alibaba/qwen4-35b-a3b": {
+    "choice": "keep",
+    "note": "",
+    "updatedAt": "2026-12-23T22:41:55.870Z",
+    "basedOn": [
+      "2d33555238ac91f37a15",
+      "f68d8853a753c0e6b2c4",
+      "263f1284737cc4570580",
+      "9c6f4c6da74375d948f2",
+      "f75b19f346fa300c108f",
+      "900c391c13d222044910"
+    ]
+  },
+  "bfl/flux-kontext-pro": {
+    "choice": "keep",
+    "note": "style slightly changes, but it's so fast, and generally good",
+    "updatedAt": "2026-12-23T22:56:38.263Z",
+    "basedOn": [
+      "a8b3a92b020dc7e5432d",
+      "bbd09fed48de6509a8d7",
+      "fb5624c74b67a414a653",
+      "0862b9696a24cae659dd",
+      "5dc915e6cee2e0fddc5b",
+      "1668dfa8951529209bb1",
+      "375d27775f4794f662b8",
+      "23e73f0322ad883254a9"
+    ]
+  },
+  "bytedance/seedream-5.0-lite": {
+    "choice": "no",
+    "note": "",
+    "updatedAt": "2026-12-23T22:56:38.351Z",
+    "basedOn": [
+      "877f8db1bb4e6d867774",
+      "24f8169468e451285e04",
+      "abecff1febad9536feec",
+      "327de319a4c2d626ceec",
+      "0a6eee8c8b4efc28564e",
+      "9d38db94f63b9deedfb6",
+      "2167781c35d995e13e9f",
+      "52bcc3f79fca2b7d40c7"
+    ]
+  },
+  "google/gemini-2.5-flash-lite": {
+    "choice": "keep",
+    "note": "speed is awesome, but it can be overly concise sometimes",
+    "updatedAt": "2026-12-23T22:43:05.380Z",
+    "basedOn": [
+      "d7ff1e37eccadb3085fe",
+      "f0ea7715990aa97a6ce7",
+      "d909e1f06c1b066e9fad",
+      "00c7dc1ce6a5a67eaf23",
+      "97464d9be07f2fa92474",
+      "e04b303fc343f59ac21a"
+    ]
+  },
+  "recraft/recraft-v4.1-flash-v2": {
+    "choice": "keep",
+    "note": "not my favorite style, but it's fairly consistent and so fast",
+    "updatedAt": "2026-12-23T22:56:26.394Z",
+    "basedOn": [
+      "d6bddac6d8457f58ef85",
+      "2d30b0260944ebb94d44",
+      "baa040f6d3023cc25410",
+      "157a9039a7556c8af267",
+      "705846ef11bb4eaf063a",
+      "e6979fecb2fdeb7d4f39",
+      "af5991b66cccbc555540",
+      "f8e1db931102ee5f2635"
+    ]
+  },
+  "tencent/hy4-flash": {
+    "choice": "maybe",
+    "note": "",
+    "updatedAt": "2026-12-23T22:48:16.013Z",
+    "basedOn": [
+      "15db0b4e76a4c932461a",
+      "28a42eb6116f33af981d",
+      "f4b3dbf138096400cfb7",
+      "0679c82cfa94683ae823",
+      "a857cfd8a912aa5b2065",
+      "9bad2ec819d19d1f9a39"
+    ]
+  },
+  "xiaomi/mimo-v2.6-flash": {
+    "choice": "maybe",
+    "note": "",
+    "updatedAt": "2026-12-23T22:54:56.246Z",
+    "basedOn": [
+      "7686f8a6779745308660",
+      "b83fbfcc526943a6e028",
+      "0b486dd2ff1e4b7afacc",
+      "5417b8a24dd249aa8982",
+      "e9e8efd62acb47408845"
+    ]
+  }
+}

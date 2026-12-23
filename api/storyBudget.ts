@@ -43,7 +43,7 @@ type GatewayModel = {
   pricing?: GatewayModelPricing;
 };
 
-type PricingTable = {
+export type PricingTable = {
   fetchedAt: number;
   text: Map<string, { input: number; output: number }>;
   image: Map<string, number>;
@@ -77,7 +77,7 @@ function parseUsd(value: string | undefined): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-async function loadPricing(): Promise<PricingTable> {
+export async function loadPricing(): Promise<PricingTable> {
   if (pricingCache && Date.now() - pricingCache.fetchedAt < PRICING_CACHE_TTL_MS) {
     return pricingCache;
   }

@@ -70,6 +70,23 @@ A magical reading exercise generator for kids! Create simple, engaging stories w
 - **API port**: Override with `API_PORT` env variable
 - **Budget**: The UI shows remaining AI Gateway credit and an estimate for the selected story + image models. Generation stops only when credits are exhausted.
 
+## 🧪 Comparing Models
+
+`bakeoff/` is a local tool for deciding which models belong in the app. It runs the app's real prompts on a fixed test set, saves every output, and shows them side by side for you to judge.
+
+```bash
+pnpm bakeoff plan      # What is missing and what it should cost (free)
+pnpm bakeoff run       # Generate what is missing, after asking you
+pnpm bakeoff review    # Side-by-side review page (free)
+```
+
+- **Add a model**: list it in `bakeoff/models.ts`. The app's own models are always included.
+- **Add a test**: add it to `bakeoff/cases.ts`. Text and image models are tested separately, so every image model draws the same scenes.
+- **Spend less**: narrow a run with `--only image`, `--models recraft` or `--cases frog-and-duck`, and set a limit with `--max-usd 0.25`. Nothing is generated twice, and a stopped run picks up where it left off.
+- **Judge**: model names and cost stay hidden until every model on the tab has a verdict. Verdicts are saved in `bakeoff/verdicts.json`; outputs in `bakeoff/results/` are not committed.
+
+Changing a prompt or test case makes its saved outputs out of date, so the next run generates (and pays for) them again.
+
 ## 🌐 Deployment
 
 Deploy to **Vercel** (configured via `vercel.json`):
@@ -104,6 +121,7 @@ tiny-tales/
 │   ├── models.ts        # Model list endpoint
 │   ├── budget.ts        # Remaining credits + story cost estimate
 │   └── storyBudget.ts   # Shared credit/estimate helpers
+├── bakeoff/             # Local model comparison tool
 ├── convex/
 │   ├── schema.ts        # Shared stories schema
 │   └── stories.ts       # Share & fetch mutations/queries
