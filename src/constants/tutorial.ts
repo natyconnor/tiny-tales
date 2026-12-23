@@ -20,7 +20,7 @@ export const INITIAL_TUTORIAL_STEPS: TutorialStep[] = [
     id: "prompt",
     title: "What's Your Story About?",
     description:
-      "Type anything you'd like your story to be about! Keep the characters simple at lower letter limits — the plot can be as rich as you like. Click the lightbulb for ideas.",
+      "Type anything you'd like your story to be about! Keep the characters simple at lower letter limits — the plot can be as rich as you like. Not sure? Click the lightbulb and we'll invent an idea that fits your reading level.",
     emoji: "🌟",
     targetSelector: "[data-tutorial='prompt']",
     position: "bottom",

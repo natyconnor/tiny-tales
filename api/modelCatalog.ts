@@ -28,6 +28,8 @@ export const DEFAULT_TEXT_MODELS: CuratedModelOption[] = [
   },
 ];
 
+export const IDEA_TEXT_MODEL_ID = DEFAULT_TEXT_MODELS[0].id;
+
 export const DEFAULT_IMAGE_MODELS: CuratedModelOption[] = [
   {
     id: "bytedance/seedream-5.0-lite",

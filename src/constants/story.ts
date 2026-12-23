@@ -53,78 +53,94 @@ export const LETTER_LABELS = [
   "ELEPHANT",
 ];
 
+export const PROMPT_PLACEHOLDER =
+  "A shy cat named Sam hides from the wind, then helps a lost pup find home...";
+
+export const IDEA_HINT =
+  "Simple character, rich plot — that's what works at this reading level.";
+
 /**
- * Prompt ideas organized by reading level.
+ * Fallback prompt ideas organized by reading level.
  * Subjects and names stay stage-friendly (cat, frog, Kim) so the story
  * can be written with simple words. The plot and imagery can use any
- * language — "learns to be brave" is fine even at 3 letters.
+ * language — "hides under the bed when the wind howls" is fine even at 3 letters.
  */
 export const PROMPT_IDEAS: Record<number, { emoji: string; ideas: string[] }> =
   {
     3: {
       emoji: "🐣",
       ideas: [
-        "A shy cat who learns to be brave",
-        "A sad bug who finds a pal",
-        "A pig who helps a lost ant",
-        "A pup who shares his toy",
-        "A hen who tries to fly",
-        "A cub who says sorry",
+        "A shy cat named Sam hides under the bed when the wind howls. He spots a lost pup in the mud and has to creep outside to help him get home.",
+        "A sad bug sits on a red rug until a kind hen offers a ride to a sun-warmed hut, and they share a nap.",
+        "A pig knocks over a jam pot and feels awful, then finds the cub who dropped it and helps mop up the mess.",
+        "A pup will not share his toy box. When a little fox looks left out, the pup slides the box over and they play.",
+        "A hen wants to hop onto a van to see the sun, gets scared on the first try, then flaps up with a friend.",
+        "A cub snaps at a bug and then feels bad. He finds the bug by the hut and says sorry with a hug.",
       ],
     },
     4: {
       emoji: "🐥",
       ideas: [
-        "A duck who helps a lost baby bird find home",
-        "A frog who is scared to jump but tries anyway",
-        "A pup who learns to share his food",
-        "A duck and a frog who become friends at the pond",
-        "A bug who gets lost and finds a kind hand",
-        "A goat who learns to be kind",
+        "A frog is scared to jump into the pond. A duck waits on the bank and they try a tiny hop together.",
+        "A duck finds a lost baby bird by the nest and walks it home along the hill, even when the wind picks up.",
+        "A pup hides extra food under a sock until a hungry frog shows up, and sharing turns into a picnic on the sand.",
+        "A duck and a frog bump into each other at the pond, argue over a lily, then become friends after a splash.",
+        "A bug gets lost on a camp trail and Kim sets it back on a leaf toward the nest.",
+        "A fox and a pup get stuck in the mud by the hill. They tug together and tumble free, laughing.",
       ],
     },
     5: {
       emoji: "🐰",
       ideas: [
-        "A bunny who overcomes stage fright to dance",
-        "A puppy who stands up to a mean cat",
-        "A whale who cleans the ocean and inspires others",
-        "A fox who discovers honesty is the best policy",
-        "A moth who is afraid of the dark",
-        "Kim who learns that mistakes help us bake",
+        "A bunny freezes at the edge of a dance in the grass, then takes one tiny hop when a puppy smiles.",
+        "A puppy stands between a mean cat and a smaller moth, then they all share the sunny path.",
+        "A whale finds trash in a wave and carries it to a ship so the sea can shine again.",
+        "A fox hides a cake crumb, then tells Kim the truth so they can bake a new one together.",
+        "A moth is afraid of the dark shed until a small lamp and a friend make it feel safe.",
+        "Kim knocks a cake onto the path, almost hides the mess, then asks for help to bake again.",
       ],
     },
     6: {
       emoji: "🦊",
       ideas: [
-        "A kitten who starts a garden to help hungry friends",
-        "A rabbit who is afraid of the rain and finds courage",
-        "A lonely bird who learns friendship takes effort",
-        "A picnic that goes wrong and still ends happily",
-        "A boat that gets lost and finds its way home",
-        "A farm friend who admits a mistake and fixes it",
+        "A kitten starts a tiny garden after seeing hungry friends by the barn, then shares the first greens at a picnic.",
+        "A rabbit is afraid of the rain and hides in the barn, then dashes out to help a soaked bird find the garden.",
+        "A lonely bird watches a picnic from a tree, then lands to help when the boat of snacks tips over.",
+        "A picnic in the park goes wrong when rain hits, so the kitten and rabbit move the feast into the barn.",
+        "A boat gets lost on the river in a breeze. A bird follows the yellow coat and guides it back to the farm.",
+        "A farm kitten knocks over a flower pot, admits it, and the girl helps replant before sunset.",
       ],
     },
     7: {
       emoji: "🦉",
       ideas: [
-        "A curious kitten who is scared of a sound outside",
-        "A whisper in the garden that turns out to be a friend",
-        "A rainbow after a storm that cheers everyone up",
-        "A boy who loses his toy mouse and learns to ask for help",
-        "A picnic spoiled by rain that becomes an indoor adventure",
-        "A shy mouse who finds courage to speak up",
+        "A curious kitten hears a sound outside the window and is scared, until a mouse friend shows it is only the wind.",
+        "A whisper in the garden turns out to be a shy mouse asking for help after a storm soaks the picnic.",
+        "A rainbow after a loud storm cheers a boy who lost his toy mouse, and a kitten helps him look by the house.",
+        "A boy loses his toy mouse in town and is too shy to ask, then a kind girl helps him look near the puddles.",
+        "A picnic spoiled by rain becomes an indoor adventure when a mouse and a kitten turn the house into a fort.",
+        "A shy mouse wants to speak up at the picnic. After a friend sits beside him, he points out the rainbow.",
       ],
     },
     8: {
       emoji: "🦋",
       ideas: [
-        "An elephant who feels too big and finds a tiny friend",
-        "A bird who is afraid of the dark until a firefly helps",
-        "Friends who find treasure and learn sharing matters more",
-        "A birthday picnic that almost fails and becomes the best day",
-        "A firefly who thinks its light is too small to matter",
-        "An elephant and a bird who show that size doesn't define friendship",
+        "An elephant feels too big at a birthday picnic until a tiny firefly sits on his ear and they find treasure by the river.",
+        "A bird is afraid of the dark forest until a firefly lights the path home and they laugh at the shadows.",
+        "Friends find a treasure by the river and almost argue, then pack a picnic so everyone can share the surprise.",
+        "A birthday picnic almost fails when the sunshine fades, but an elephant and a bird turn the house into the best party.",
+        "A firefly thinks its light is too small to matter, then guides a lost mouse through the garden after dark.",
+        "An elephant and a bird show that size does not matter when they lift a fallen picnic together in the sunshine.",
       ],
     },
   };
+
+export function getFallbackPromptIdea(
+  maxLetters: number,
+  recent: string[] = []
+): string {
+  const ideas = PROMPT_IDEAS[maxLetters]?.ideas ?? PROMPT_IDEAS[5]?.ideas ?? [];
+  const unused = ideas.filter((idea) => !recent.includes(idea));
+  const pool = unused.length > 0 ? unused : ideas;
+  return pool[Math.floor(Math.random() * pool.length)] ?? ideas[0] ?? "";
+}
