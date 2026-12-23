@@ -10,12 +10,13 @@ export type BakeoffModel = { id: string; name: string; inApp: boolean };
 // https://vercel.com/ai-gateway/models?freeTier=true
 const TEXT_CANDIDATES = [
   { id: "mistral/mistral-5-nano", name: "Mistral 5 Nano" },
-  { id: "alibaba/qwen4-35b-a3b", name: "Qwen 4 35B" },
+  { id: "alibaba/qwen3.7-flash", name: "Qwen 3.7 Flash" },
+  { id: "xiaomi/mimo-v2.6-flash", name: "MiMo 2.6 Flash" },
   { id: "tencent/hy4-flash", name: "Hy4 Flash" },
 ];
 
 const IMAGE_CANDIDATES = [
-  { id: "recraft/recraft-v4.1-flash-v2", name: "Recraft V4.1 Flash v2" },
+  { id: "bytedance/seedream-5.0-lite", name: "Seedream 5.0 Lite" },
 ];
 
 function withAppModels(

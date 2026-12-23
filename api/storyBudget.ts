@@ -50,8 +50,8 @@ export type PricingTable = {
 };
 
 const IMAGE_PRICE_FALLBACKS: Record<string, number> = {
-  "bytedance/seedream-5.0-lite": 0.035,
   "bfl/flux-kontext-pro": 0.04,
+  "recraft/recraft-v4.1-flash-v2": 0.007,
 };
 
 let pricingCache: PricingTable | null = null;
