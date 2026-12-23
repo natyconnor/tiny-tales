@@ -4,6 +4,7 @@ import generateHandler from "./api/generate";
 import imageHandler from "./api/image";
 import modelsHandler from "./api/models";
 import budgetHandler from "./api/budget";
+import ideaHandler from "./api/idea";
 import * as dotenv from "dotenv";
 
 dotenv.config({ path: ".env.local" });
@@ -116,12 +117,17 @@ app.get("/api/budget", async (req, res) => {
   await runVercelHandler(req, res, budgetHandler);
 });
 
+app.post("/api/idea", async (req, res) => {
+  await runVercelHandler(req, res, ideaHandler);
+});
+
 app.listen(PORT, () => {
   console.log(`🚀 Local API server running on http://localhost:${PORT}`);
   console.log(`📡 API endpoint: http://localhost:${PORT}/api/generate`);
   console.log(`🧠 Model endpoint: http://localhost:${PORT}/api/models`);
   console.log(`🖼️  Image endpoint: http://localhost:${PORT}/api/image`);
   console.log(`💰 Budget endpoint: http://localhost:${PORT}/api/budget`);
+  console.log(`💡 Idea endpoint: http://localhost:${PORT}/api/idea`);
   console.log(
     `🔑 AI_GATEWAY_API_KEY: ${
       process.env.AI_GATEWAY_API_KEY

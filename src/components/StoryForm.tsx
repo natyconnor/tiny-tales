@@ -1,13 +1,15 @@
 import { type RefObject, useEffect, useState } from "react";
-import { motion, AnimatePresence } from "motion/react";
+import { motion } from "motion/react";
 import { History, Sparkles, Wand2, Lightbulb } from "lucide-react";
 
 import {
+  IDEA_HINT,
   LETTER_LABELS,
   type ModelOption,
-  PROMPT_IDEAS,
+  PROMPT_PLACEHOLDER,
 } from "../constants/story";
 import { formatApproxStories, formatUsd } from "../hooks/useBudget";
+import { usePromptIdea } from "../hooks/usePromptIdea";
 
 type StoryFormProps = {
   topic: string;
@@ -54,11 +56,28 @@ export default function StoryForm({
   onGenerate,
   onToggleHistory,
 }: StoryFormProps) {
-  const [showHints, setShowHints] = useState(false);
-  const [hintTimeout, setHintTimeout] = useState<ReturnType<
-    typeof setTimeout
-  > | null>(null);
-  const promptData = PROMPT_IDEAS[maxLetters] || PROMPT_IDEAS[5];
+  const { ideaLoading, showHint, generateIdea, wouldReplaceUserText } =
+    usePromptIdea(maxLetters, onTopicChange);
+  const [confirmReplace, setConfirmReplace] = useState(false);
+
+  const handleIdeaClick = () => {
+    if (wouldReplaceUserText(topic)) {
+      setConfirmReplace(true);
+      return;
+    }
+    setConfirmReplace(false);
+    void generateIdea();
+  };
+
+  const handleConfirmReplace = () => {
+    setConfirmReplace(false);
+    void generateIdea();
+  };
+
+  const handleKeepText = () => {
+    setConfirmReplace(false);
+    inputRef.current?.focus();
+  };
 
   useEffect(() => {
     const textarea = inputRef.current;
@@ -67,19 +86,6 @@ export default function StoryForm({
     textarea.style.height = "0px";
     textarea.style.height = `${textarea.scrollHeight}px`;
   }, [inputRef, topic]);
-
-  const handleMouseLeave = () => {
-    const timeout = setTimeout(() => setShowHints(false), 150);
-    setHintTimeout(timeout);
-  };
-
-  const handleMouseEnter = () => {
-    if (hintTimeout) {
-      clearTimeout(hintTimeout);
-      setHintTimeout(null);
-    }
-    setShowHints(true);
-  };
 
   return (
     <motion.div
@@ -99,68 +105,60 @@ export default function StoryForm({
           <label className="block text-lg font-bold text-gray-700 font-comic">
             🌟 What should the story be about?
           </label>
-          <div className="relative">
-            <button
-              type="button"
-              onMouseEnter={handleMouseEnter}
-              onMouseLeave={handleMouseLeave}
-              onFocus={handleMouseEnter}
-              onBlur={handleMouseLeave}
-              className="p-1.5 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-600 transition-colors focus:outline-none focus:ring-2 focus:ring-amber-300"
-              aria-label="Show prompt ideas"
-            >
-              <Lightbulb className="w-4 h-4" />
-            </button>
-
-            <AnimatePresence>
-              {showHints && (
-                <motion.div
-                  initial={{ opacity: 0, y: -10, scale: 0.95 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -10, scale: 0.95 }}
-                  transition={{ duration: 0.15 }}
-                  className="absolute left-0 top-full mt-1 z-50 w-72 md:w-80"
-                  onMouseEnter={handleMouseEnter}
-                  onMouseLeave={handleMouseLeave}
-                >
-                  <div className="bg-white rounded-2xl shadow-xl border-2 border-amber-200 p-4 font-lexend">
-                    <div className="flex items-center gap-2 mb-3 text-amber-700 font-bold">
-                      <span className="text-xl">{promptData.emoji}</span>
-                      <span className="text-sm">
-                        Ideas for {maxLetters}-letter stories
-                      </span>
-                    </div>
-                    <ul className="space-y-2">
-                      {promptData.ideas.map((idea) => (
-                        <li key={idea}>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onTopicChange(idea);
-                              setShowHints(false);
-                            }}
-                            className="w-full text-left text-sm text-gray-700 hover:text-pink-600 hover:bg-pink-50 rounded-lg px-2 py-1.5 transition-colors"
-                          >
-                            {idea}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
+          <button
+            type="button"
+            onClick={handleIdeaClick}
+            disabled={isLoading || ideaLoading}
+            title="Surprise me with a story idea"
+            aria-label="Surprise me with a story idea"
+            className={`p-1.5 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-600 transition-colors focus:outline-none focus:ring-2 focus:ring-amber-300 disabled:opacity-60 disabled:cursor-not-allowed ${
+              ideaLoading ? "animate-pulse" : ""
+            }`}
+          >
+            <Lightbulb
+              className={`w-4 h-4 ${ideaLoading ? "animate-spin" : ""}`}
+            />
+          </button>
         </div>
         <textarea
           ref={inputRef}
           value={topic}
-          onChange={(event) => onTopicChange(event.target.value)}
-          placeholder="A brave little mouse who loves cheese adventures..."
-          disabled={isLoading}
+          onChange={(event) => {
+            setConfirmReplace(false);
+            onTopicChange(event.target.value);
+          }}
+          placeholder={PROMPT_PLACEHOLDER}
+          disabled={isLoading || ideaLoading}
           rows={1}
           className="w-full px-4 py-3 text-lg rounded-2xl border-2 border-gray-300 focus:border-pink-400 focus:ring-4 focus:ring-pink-100 outline-none transition-all font-lexend resize-none overflow-hidden shadow-sm"
         />
+        {confirmReplace && !isLoading && (
+          <div
+            role="alert"
+            className="mt-2 flex flex-wrap items-center gap-2 rounded-2xl border-2 border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 font-lexend"
+          >
+            <span className="mr-auto">
+              A new idea will replace what you've written.
+            </span>
+            <button
+              type="button"
+              onClick={handleKeepText}
+              className="rounded-full border-2 border-amber-200 bg-white px-3 py-1 font-bold hover:bg-amber-100 transition-colors focus:outline-none focus:ring-2 focus:ring-amber-300"
+            >
+              Keep mine
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmReplace}
+              className="rounded-full border-2 border-amber-300 bg-amber-200 px-3 py-1 font-bold hover:bg-amber-300 transition-colors focus:outline-none focus:ring-2 focus:ring-amber-300"
+            >
+              Replace it
+            </button>
+          </div>
+        )}
+        {showHint && !confirmReplace && (
+          <p className="mt-2 text-sm text-amber-700 font-lexend">{IDEA_HINT}</p>
+        )}
       </motion.div>
 
       <motion.div
@@ -328,9 +326,9 @@ export default function StoryForm({
             : {}
         }
         onClick={onGenerate}
-        disabled={isLoading || !topic.trim()}
+        disabled={isLoading || ideaLoading || !topic.trim()}
         className={`w-full py-4 px-6 text-xl font-bold rounded-2xl flex items-center justify-center gap-3 font-comic transition-shadow ${
-          isLoading || !topic.trim()
+          isLoading || ideaLoading || !topic.trim()
             ? "bg-gray-300 text-gray-500 shadow-none cursor-not-allowed"
             : "bg-gradient-to-r from-pink-400 via-fuchsia-500 to-purple-500 text-white shadow-lg hover:shadow-xl"
         }`}

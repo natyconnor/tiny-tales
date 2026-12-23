@@ -8,6 +8,9 @@
     },
     "api/image.ts": {
       "maxDuration": 60
+    },
+    "api/idea.ts": {
+      "maxDuration": 15
     }
   },
   "rewrites": [
