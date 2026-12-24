@@ -3,6 +3,8 @@ import type { PhonicsStage } from "./stages.js";
 export const IMAGE_STYLE_PREFIX =
   "whimsical watercolor children's book illustration, no text, no letters, not photoreal";
 
+export const IMAGE_ASPECT_RATIO = "1:1";
+
 export const STORY_SYSTEM_PROMPT = `You write decodable early-reader pages.
 Use ONLY the allowed words, sight words, and names.
 One idea per sentence. Repeat sentence frames when it helps.

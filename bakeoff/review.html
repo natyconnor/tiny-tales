@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Model bake-off</title>
+<style>
+  :root {
+    --ink: #22252b; --muted: #636976; --line: #d9dce1; --page: #f1f2f4;
+    --card: #fff; --accent: #6d3fc0; --keep: #1c7a48; --maybe: #8f5f00; --no: #b3322b;
+    --label: 190px; --column: 300px;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: var(--page); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 20px; background: var(--card); border-bottom: 1px solid var(--line); }
+  h1 { font-size: 17px; margin: 0; }
+  .tabs { display: flex; gap: 4px; }
+  .tabs button, .plain { border: 1px solid var(--line); background: var(--card); border-radius: 6px; padding: 5px 12px; }
+  .tabs [aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
+  #status { color: var(--muted); margin-left: auto; }
+  #error { background: #fbe9e7; color: var(--no); padding: 8px 20px; }
+  .scroll { flex: 1; overflow: auto; }
+  table { border-collapse: separate; border-spacing: 0; }
+  th, td { text-align: left; vertical-align: top; font-weight: inherit; padding: 14px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); }
+  tr > :first-child { width: var(--label); min-width: var(--label); position: sticky; left: 0; background: var(--page); z-index: 1; }
+  tr > :not(:first-child) { width: var(--column); min-width: var(--column); max-width: var(--column); }
+  table.image { --column: 400px; }
+  thead th { position: sticky; top: 0; background: var(--card); z-index: 2; }
+  thead tr > :first-child { z-index: 3; background: var(--card); }
+  td { background: var(--card); }
+  .name { font-weight: 650; }
+  .small { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+  .choices { display: flex; gap: 6px; margin: 8px 0; }
+  .choices button { flex: 1; border: 1px solid var(--line); background: var(--card); border-radius: 6px; padding: 4px 0; }
+  .choices [aria-pressed=true] { color: #fff; font-weight: 600; }
+  .keep[aria-pressed=true] { background: var(--keep); border-color: var(--keep); }
+  .maybe[aria-pressed=true] { background: var(--maybe); border-color: var(--maybe); }
+  .no[aria-pressed=true] { background: var(--no); border-color: var(--no); }
+  .note { width: 100%; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; background: var(--card); }
+  .title { font-weight: 650; margin: 0 0 6px; }
+  ol.pages { margin: 0 0 12px; padding-left: 20px; font-size: 16px; }
+  ol.pages li { margin-bottom: 5px; white-space: pre-line; }
+  .warn { color: var(--no); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .shot { border: 0; padding: 0; background: none; border-radius: 4px; }
+  .shot img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; background: var(--page); border-radius: 4px; }
+  .empty { display: grid; place-items: center; aspect-ratio: 1; padding: 8px; background: var(--page); border-radius: 4px; text-align: center; overflow: hidden; }
+  details { margin-top: 8px; }
+  summary { cursor: pointer; }
+  .scenes { padding-left: 20px; margin: 6px 0 0; }
+  dialog { border: 0; border-radius: 8px; padding: 16px; max-width: 96vw; max-height: 96vh; }
+  dialog::backdrop { background: rgb(20 22 26 / .8); }
+  dialog img { display: block; max-width: 88vw; max-height: 74vh; margin: 0 auto 10px; }
+  .viewer { display: flex; align-items: center; gap: 8px; }
+  .viewer p { flex: 1; margin: 0; text-align: center; }
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1>Model bake-off</h1>
+  <div class="tabs">
+    <button type="button" data-tab="text">Stories</button>
+    <button type="button" data-tab="image">Illustrations</button>
+  </div>
+  <button type="button" class="plain" id="reveal"></button>
+  <span id="status" role="status"></span>
+</header>
+<div id="error" role="alert" hidden></div>
+<main class="scroll" id="board" tabindex="-1"></main>
+
+<dialog id="viewer" aria-label="Illustration">
+  <img id="viewer-image" alt="">
+  <div class="viewer">
+    <button type="button" class="plain" id="previous">Previous</button>
+    <p id="viewer-caption"></p>
+    <button type="button" class="plain" id="next">Next</button>
+    <button type="button" class="plain" id="close">Close</button>
+  </div>
+</dialog>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const CHOICES = [["keep", "Keep"], ["maybe", "Maybe"], ["no", "No"]];
+let data;
+let tab = location.hash === "#image" ? "image" : "text";
+const revealed = { text: false, image: false };
+let shots = [];
+let shotIndex = 0;
+
+// Children are always inserted as text or nodes, so model output cannot inject markup.
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.flat().filter((child) => child !== null && child !== undefined));
+  return node;
+}
+
+function showError(message) {
+  $("error").textContent = message;
+  $("error").hidden = !message;
+}
+
+// A stable shuffle, so the app's own models are not always the first columns.
+function shuffleKey(id) {
+  let hash = 2166136261;
+  for (const char of `bakeoff:${id}`) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+  hash = Math.imul(hash ^ (hash >>> 15), 2246822507);
+  return (hash ^ (hash >>> 13)) >>> 0;
+}
+
+const outputsFor = (model, caseId) =>
+  data.outputs.filter((item) => item.kind === tab && item.model === model.id && (!caseId || item.caseId === caseId));
+const doneKeys = (model) => outputsFor(model).filter((item) => item.result).map((item) => item.key);
+const choiceOf = (model) => data.verdicts[model.id]?.choice ?? null;
+const seconds = (ms) => `${(ms / 1000).toFixed(1)}s`;
+const average = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
+const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+function columns() {
+  return data.models[tab]
+    .filter((model) => outputsFor(model).some((item) => item.result || item.failure))
+    .sort((a, b) => shuffleKey(a.id) - shuffleKey(b.id))
+    .map((model, index) => ({ model, alias: `Model ${String.fromCharCode(65 + index)}` }));
+}
+
+const reviewable = (cols) => cols.filter(({ model }) => doneKeys(model).length > 0);
+const allDecided = (cols) => reviewable(cols).length > 0 && reviewable(cols).every(({ model }) => choiceOf(model));
+const namesShown = (cols) => revealed[tab] || allDecided(cols);
+
+async function saveVerdict(model, change) {
+  const current = data.verdicts[model.id] ?? { choice: null, note: "" };
+  const next = { choice: current.choice, note: current.note, ...change };
+  // Editing a note does not mean the outputs were looked at again.
+  const basedOn = "choice" in change ? doneKeys(model) : (current.basedOn ?? doneKeys(model));
+  try {
+    const response = await fetch("/verdict", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: model.id, ...next, basedOn }),
+    });
+    if (!response.ok) throw new Error(`server said ${response.status}`);
+    data.verdicts[model.id] = await response.json();
+    showError("");
+    return true;
+  } catch (error) {
+    showError(`That verdict was not saved (${error.message}). Is "pnpm bakeoff review" still running?`);
+    return false;
+  }
+}
+
+function summaryLine(model) {
+  const results = outputsFor(model).flatMap((item) => item.result ?? []);
+  if (!results.length) return "No finished outputs";
+  const cost = average(results.map((result) => result.costUsd));
+  const estimated = results.some((result) => result.costSource === "estimated") ? "~" : "";
+  const each = tab === "image"
+    ? `${estimated}$${(cost * 4).toFixed(3)} per 4 images`
+    : `${estimated}$${cost.toFixed(5)} per story`;
+  return `${each}${model.inApp ? " · in the app now" : ""}`;
+}
+
+// Gateway errors often name the model, so keep them back while names are hidden.
+const failureText = (failure, shown) => (shown ? `Failed: ${failure.message}` : "Failed (reason shown with names)");
+
+function header({ model, alias }, shown) {
+  const verdict = data.verdicts[model.id];
+  const keys = doneKeys(model);
+  const label = shown ? model.name : alias;
+  const changed = verdict?.choice && [...keys].sort().join() !== [...verdict.basedOn].sort().join();
+  const times = outputsFor(model).flatMap((item) => item.result?.ms ?? []);
+
+  const choices = el("div", { className: "choices" }, CHOICES.map(([value, text]) => {
+    const button = el("button", { type: "button", className: value, textContent: text, disabled: !keys.length });
+    button.dataset.focus = `${model.id}:${value}`;
+    button.setAttribute("aria-pressed", String(verdict?.choice === value));
+    button.setAttribute("aria-label", `${text}: ${label}`);
+    button.onclick = async () => {
+      const choice = choiceOf(model) === value && !changed ? null : value;
+      if (await saveVerdict(model, { choice })) render();
+    };
+    return button;
+  }));
+  const note = el("input", { className: "note", placeholder: "Note (optional)", value: verdict?.note ?? "" });
+  note.dataset.focus = `${model.id}:note`;
+  note.setAttribute("aria-label", `Note: ${label}`);
+  note.onchange = () => saveVerdict(model, { note: note.value.trim() });
+
+  const cell = el("th", {},
+    el("div", { className: "name", textContent: label }),
+    shown ? el("div", { className: "small", textContent: model.id }) : null,
+    el("div", { className: "small", textContent: times.length ? `${seconds(average(times))} average` : "" }),
+    shown ? el("div", { className: "small", textContent: summaryLine(model) }) : null,
+    choices, note,
+    changed ? el("div", { className: "small warn", textContent: "Outputs changed since this verdict" }) : null);
+  cell.scope = "col";
+  return cell;
+}
+
+function storyCell(output, shown) {
+  const { result, failure } = output ?? {};
+  if (!result) return el("td", { className: failure ? "small warn" : "small" }, failure ? failureText(failure, shown) : "Not generated yet");
+  const { illegalWords, draftIllegalWords } = result;
+  const facts = [];
+  if (illegalWords.length) {
+    facts.push(el("div", { className: "warn", textContent: `${plural(illegalWords.length, "off-level word")}: ${illegalWords.join(", ")}` }));
+  } else {
+    facts.push(el("div", { textContent: draftIllegalWords.length ? "All words on level, after a second try" : "All words on level first time" }));
+  }
+  const slow = result.ms > data.appTimeLimitMs;
+  facts.push(el("div", {
+    className: slow ? "warn" : "",
+    textContent: `${seconds(result.ms)}${slow ? `: over the app's ${data.appTimeLimitMs / 1000}s limit` : ""}`,
+  }));
+  if (result.sceneCount < 4) {
+    facts.push(el("div", { className: "warn", textContent: `Only wrote ${result.sceneCount} of 4 picture prompts` }));
+  }
+  return el("td", {},
+    el("p", { className: "title", textContent: result.title }),
+    el("ol", { className: "pages" }, result.pages.map((page) => el("li", { textContent: page }))),
+    el("div", { className: "small" }, facts),
+    el("details", { className: "small" },
+      el("summary", { textContent: "Picture prompts" }),
+      el("ol", { className: "scenes" }, result.imagePrompts.map((prompt) => el("li", { textContent: prompt })))));
+}
+
+function imageCell(outputs, item, label, shown) {
+  const row = [];
+  const cells = item.pages.map((page, scene) => {
+    const { result, failure } = outputs.find((output) => output.scene === scene) ?? {};
+    if (!result) {
+      return el("div", { className: failure ? "empty small warn" : "empty small", textContent: failure ? failureText(failure, shown) : "Not generated yet" });
+    }
+    const slow = result.ms > data.appTimeLimitMs;
+    const shot = { src: `/results/${result.file}`, caption: `${label}, page ${scene + 1}: ${page.text}` };
+    const index = row.push(shot) - 1;
+    const button = el("button", { type: "button", className: "shot", title: "View larger" },
+      el("img", { src: shot.src, alt: shot.caption, loading: "lazy" }));
+    button.onclick = () => openViewer(row, index);
+    return el("div", {}, button,
+      el("div", { className: slow ? "small warn" : "small", textContent: `${scene + 1} · ${seconds(result.ms)}${slow ? ` (over ${data.appTimeLimitMs / 1000}s)` : ""}` }));
+  });
+  return el("td", {}, el("div", { className: "grid" }, cells));
+}
+
+function caseHeader(item) {
+  const cell = el("th", {});
+  cell.scope = "row";
+  if (tab === "text") {
+    cell.append(
+      el("div", { className: "name", textContent: item.topic }),
+      el("div", { className: "small", textContent: `Up to ${item.maxLetters} letters per word` }));
+  } else {
+    cell.append(
+      el("div", { className: "name", textContent: item.title }),
+      el("ol", { className: "small scenes" }, item.pages.map((page) => el("li", { textContent: page.text }))),
+      el("details", { className: "small" },
+        el("summary", { textContent: "What was asked for" }),
+        Object.values(item.characters).map((text) => el("p", { textContent: text })),
+        el("ol", { className: "scenes" }, item.pages.map((page) => el("li", { textContent: page.scene })))));
+  }
+  return cell;
+}
+
+function render() {
+  const board = $("board");
+  const { scrollLeft, scrollTop } = board;
+  const focused = document.activeElement?.dataset?.focus;
+  const cols = columns();
+  const shown = namesShown(cols);
+  for (const button of document.querySelectorAll("[data-tab]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.tab === tab));
+  }
+  const total = reviewable(cols).length;
+  const decided = reviewable(cols).filter(({ model }) => choiceOf(model)).length;
+  $("reveal").hidden = !cols.length || allDecided(cols);
+  $("reveal").textContent = shown ? "Hide names" : "Show names and cost";
+  $("status").textContent = !cols.length ? ""
+    : shown ? `${decided} of ${total} decided`
+    : `${decided} of ${total} decided. Names and cost appear when all are.`;
+
+  if (!cols.length) {
+    board.replaceChildren(el("p", { style: "padding: 24px 20px; margin: 0" },
+      `No ${tab === "text" ? "stories" : "illustrations"} yet. Generate some with: `,
+      el("code", { textContent: `pnpm bakeoff run --only ${tab}` })));
+    return;
+  }
+  const corner = el("th", { className: "small", textContent: "Same test for every model" });
+  board.replaceChildren(el("table", { className: tab },
+    el("thead", {}, el("tr", {}, corner, cols.map((col) => header(col, shown)))),
+    el("tbody", {}, data.cases[tab].map((item) => el("tr", {}, caseHeader(item), cols.map((col) => {
+      const outputs = outputsFor(col.model, item.id);
+      return tab === "text" ? storyCell(outputs[0], shown) : imageCell(outputs, item, shown ? col.model.name : col.alias, shown);
+    }))))));
+  board.scrollTo(scrollLeft, scrollTop);
+  if (focused) document.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+}
+
+function showShot(index) {
+  shotIndex = (index + shots.length) % shots.length;
+  $("viewer-image").src = shots[shotIndex].src;
+  $("viewer-image").alt = shots[shotIndex].caption;
+  $("viewer-caption").textContent = shots[shotIndex].caption;
+}
+function openViewer(row, index) {
+  shots = row;
+  showShot(index);
+  $("viewer").showModal();
+}
+$("previous").onclick = () => showShot(shotIndex - 1);
+$("next").onclick = () => showShot(shotIndex + 1);
+$("close").onclick = () => $("viewer").close();
+$("viewer").onclick = (event) => { if (event.target === $("viewer")) $("viewer").close(); };
+$("viewer").onkeydown = (event) => {
+  if (event.key === "ArrowLeft") showShot(shotIndex - 1);
+  if (event.key === "ArrowRight") showShot(shotIndex + 1);
+};
+$("reveal").onclick = () => { revealed[tab] = !revealed[tab]; render(); };
+for (const button of document.querySelectorAll("[data-tab]")) {
+  button.onclick = () => {
+    tab = button.dataset.tab;
+    history.replaceState(null, "", `#${tab}`);
+    $("board").scrollTo(0, 0);
+    render();
+  };
+}
+
+try {
+  const response = await fetch("/data");
+  if (!response.ok) throw new Error(`server said ${response.status}`);
+  data = await response.json();
+  render();
+} catch (error) {
+  showError(`Could not load the results: ${error.message}`);
+}
+</script>
+</body>
+</html>

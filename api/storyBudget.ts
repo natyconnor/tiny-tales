@@ -43,15 +43,15 @@ type GatewayModel = {
   pricing?: GatewayModelPricing;
 };
 
-type PricingTable = {
+export type PricingTable = {
   fetchedAt: number;
   text: Map<string, { input: number; output: number }>;
   image: Map<string, number>;
 };
 
 const IMAGE_PRICE_FALLBACKS: Record<string, number> = {
-  "bytedance/seedream-5.0-lite": 0.035,
   "bfl/flux-kontext-pro": 0.04,
+  "recraft/recraft-v4.1-flash-v2": 0.007,
 };
 
 let pricingCache: PricingTable | null = null;
@@ -77,7 +77,7 @@ function parseUsd(value: string | undefined): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-async function loadPricing(): Promise<PricingTable> {
+export async function loadPricing(): Promise<PricingTable> {
   if (pricingCache && Date.now() - pricingCache.fetchedAt < PRICING_CACHE_TTL_MS) {
     return pricingCache;
   }

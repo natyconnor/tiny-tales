@@ -22,6 +22,7 @@ export const extractImageModelFromUrl = (url: string): string | null => {
 const HISTORICAL_IMAGE_MODEL_NAMES: Record<string, string> = {
   "bfl/flux-2-klein-4b": "FLUX.2 Klein",
   "bfl/flux-2-flex": "FLUX.2 Flex",
+  "bytedance/seedream-5.0-lite": "Seedream 5.0 Lite",
 };
 
 export const getImageModelDisplayName = (modelId: string | null): string => {

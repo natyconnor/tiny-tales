@@ -12,6 +12,12 @@ import {
   getImageModelDisplayName,
 } from "../utils/imageModels";
 
+// Models no longer offered, but still named on saved stories.
+const HISTORICAL_TEXT_MODEL_NAMES: Record<string, string> = {
+  "alibaba/qwen3.7-flash": "Qwen 3.7 Flash",
+  "xiaomi/mimo-v2.6-flash": "MiMo 2.6 Flash",
+};
+
 type HistoryModalProps = {
   savedStories: Story[];
   onClose: () => void;
@@ -89,7 +95,9 @@ export default function HistoryModal({
               const textModelName = savedStory.model
                 ? DEFAULT_AVAILABLE_MODELS.find(
                     (item) => item.id === savedStory.model
-                  )?.name ?? savedStory.model
+                  )?.name ??
+                  HISTORICAL_TEXT_MODEL_NAMES[savedStory.model] ??
+                  savedStory.model
                 : null;
 
               return (

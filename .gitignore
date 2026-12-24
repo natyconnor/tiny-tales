@@ -31,5 +31,8 @@ dist-ssr
 .env.test.local
 .env.production.local
 
+# Bake-off outputs (verdicts.json is kept)
+bakeoff/results
+
 # Vercel
 .vercel
