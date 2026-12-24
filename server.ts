@@ -1,5 +1,4 @@
 import express from "express";
-import cors from "cors";
 import generateHandler from "./api/generate";
 import imageHandler from "./api/image";
 import modelsHandler from "./api/models";
@@ -17,12 +16,8 @@ type VercelHandler = (
   res: Parameters<typeof generateHandler>[1]
 ) => Promise<void> | void;
 
-app.use(
-  cors({
-    origin: true,
-    credentials: true,
-  })
-);
+// No CORS headers: the app reaches this server through Vite's /api proxy, so
+// other sites have no reason to read its responses.
 app.use(express.json());
 
 const parseCookies = (
@@ -131,7 +126,7 @@ app.listen(PORT, () => {
   console.log(
     `🔑 AI_GATEWAY_API_KEY: ${
       process.env.AI_GATEWAY_API_KEY
-        ? `${process.env.AI_GATEWAY_API_KEY.slice(0, 8)}...`
+        ? "set"
         : process.env.VERCEL_OIDC_TOKEN
           ? "OIDC token present"
           : "NOT SET"
