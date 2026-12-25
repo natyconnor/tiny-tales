@@ -19,7 +19,7 @@ A magical reading exercise generator for kids! Create simple, engaging stories w
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 26 (`.nvmrc` pins 26.15.1)
 - [pnpm](https://pnpm.io/) (or npm/yarn)
 - A [Vercel](https://vercel.com) account (for AI Gateway free credits)
 
