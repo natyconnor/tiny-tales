@@ -17,7 +17,7 @@ export const STORY_CASES: StoryCase[] = [
     maxLetters: 3,
   },
   {
-    // Awkward on purpose: almost none of the obvious words are allowed.
+    // Awkward on purpose: the obvious words are too long. It must stay a dinosaur.
     id: "dinosaur-space",
     topic: "A dinosaur who flies to space in a rocket",
     maxLetters: 3,
@@ -25,6 +25,20 @@ export const STORY_CASES: StoryCase[] = [
   {
     id: "frog-pond",
     topic: "A little frog who is scared to jump in the pond",
+    maxLetters: 4,
+  },
+  {
+    // From real use, where the unicorns used to turn into children.
+    id: "unicorn-race",
+    topic:
+      "There is a unicorn flying next to a rainbow. The unicorn's friends are trying to put on a race. Then the mommy unicorn says you can't have a race",
+    maxLetters: 4,
+  },
+  {
+    // From real use, where the lion used to turn into a dog.
+    id: "lion-cubs",
+    topic:
+      "There's a big lion that has cubs. The lion said there is a dangerous thing. So the lion took its cubs away from the dangerous forest and they went home",
     maxLetters: 4,
   },
   {

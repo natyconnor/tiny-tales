@@ -19,7 +19,7 @@ export const DEFAULT_AVAILABLE_MODELS: ModelOption[] = [
   {
     id: "alibaba/qwen4-35b-a3b",
     name: "Qwen 4 35B",
-    description: "Takes longer, sticks to the word list",
+    description: "Takes longer, tells fuller stories",
   },
 ];
 
@@ -52,13 +52,12 @@ export const PROMPT_PLACEHOLDER =
   "A shy cat named Sam hides from the wind, then helps a lost pup find home...";
 
 export const IDEA_HINT =
-  "Simple character, rich plot — that's what works at this reading level.";
+  "Change anything you like. We'll keep the words short for this reading level.";
 
 /**
  * Fallback prompt ideas organized by reading level.
- * Subjects and names stay stage-friendly (cat, frog, Kim) so the story
- * can be written with simple words. The plot and imagery can use any
- * language — "hides under the bed when the wind howls" is fine even at 3 letters.
+ * Used when /api/idea is unavailable. Ideas can use any language: only the
+ * finished story has to fit the letter limit.
  */
 export const PROMPT_IDEAS: Record<number, { emoji: string; ideas: string[] }> =
   {

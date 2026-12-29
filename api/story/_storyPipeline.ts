@@ -2,20 +2,21 @@
 // The leading underscore stops Vercel deploying this file as its own function.
 import { generateText } from "ai";
 import { z } from "zod";
-import type { PhonicsStage } from "./stages.js";
-import {
-  buildRepairHint,
-  findIllegalWords,
-  type IllegalWord,
-} from "./validate.js";
+import { textReasoning } from "../modelCatalog.js";
+import type { ReadingLevel } from "./levels.js";
+import { findLongWords } from "./validate.js";
 import {
   buildArtUserPrompt,
+  buildRepairUserPrompt,
   buildStoryUserPrompt,
   injectImagePrompt,
   STORY_SYSTEM_PROMPT,
 } from "./prompts.js";
 
-export const STORY_TEMPERATURES = { draft: 0.5, repair: 0.3, art: 0.6 };
+export const STORY_TEMPERATURES = { draft: 0.7, repair: 0.3, art: 0.6 };
+
+// Past this, a first draft with a few long words beats a longer wait.
+const REPAIR_TIMEOUT_MS = 45_000;
 
 export type ModelCall = Pick<
   Awaited<ReturnType<typeof generateText>>,
@@ -25,13 +26,15 @@ export type ModelCall = Pick<
 export type StoryDraft = {
   title: string;
   pages: string[];
+  /** What each name or stand-in word on the pages really is. */
+  cast: Record<string, string>;
   text: string;
   prompt: string;
   raw: string;
-  /** Off-level words in the first draft, before the repair pass. */
-  draftIllegalWords: IllegalWord[];
-  /** Off-level words left in the returned story. */
-  illegalWords: IllegalWord[];
+  /** Words over the letter limit in the first draft, before the repair pass. */
+  draftLongWords: string[];
+  /** Words over the letter limit left in the returned story. */
+  longWords: string[];
   repaired: boolean;
   /** Set when the repair call failed and the first draft was kept. */
   repairError?: unknown;
@@ -49,6 +52,8 @@ export type IllustrationPlan = {
 const storyResponseSchema = z.object({
   title: z.string().optional(),
   story: z.string().optional(),
+  // Only helps the pictures, so a malformed one must not cost us the story.
+  cast: z.record(z.string(), z.string()).optional().catch(undefined),
   pages: z
     .array(z.union([z.string(), z.object({ text: z.string() })]))
     .optional(),
@@ -62,84 +67,96 @@ const artResponseSchema = z.object({
 export async function writeStory({
   model,
   topic,
-  stage,
+  level,
   log = () => {},
   abortSignal,
 }: {
   model: string;
   topic: string;
-  stage: PhonicsStage;
+  level: ReadingLevel;
   log?: (msg: string) => void;
   abortSignal?: AbortSignal;
 }): Promise<StoryDraft> {
   const calls: ModelCall[] = [];
-  const prompt = buildStoryUserPrompt(topic, stage);
+  const prompt = buildStoryUserPrompt(topic, level);
 
   log("Generating story pages...");
-  const result = await generateText({
-    model,
-    system: STORY_SYSTEM_PROMPT,
-    prompt,
-    temperature: STORY_TEMPERATURES.draft,
-    abortSignal,
-  });
-  calls.push(result);
-  const raw = result.text.trim();
-  log(`Story model responded (${result.usage?.totalTokens ?? "?"} tokens)`);
+  const writeDraft = async () => {
+    const result = await generateText({
+      model,
+      system: STORY_SYSTEM_PROMPT,
+      prompt,
+      temperature: STORY_TEMPERATURES.draft,
+      reasoning: textReasoning(model).draft,
+      abortSignal,
+    });
+    calls.push(result);
+    log(`Story model responded (${result.usage?.totalTokens ?? "?"} tokens)`);
+    const raw = result.text.trim();
+    return { raw, draft: normalizeStory(raw, topic) };
+  };
 
-  const draft = normalizeStory(raw, topic);
-  const draftText = joinPages(draft.pages);
-  const draftIllegalWords = findIllegalWords(draftText, stage);
+  let { raw, draft } = await writeDraft();
+  if (!draft) {
+    log(`Unreadable story, trying again: ${raw.slice(0, 500)}`);
+    ({ raw, draft } = await writeDraft());
+  }
+  if (!draft) throw new Error("The story came back in an unreadable format");
+
+  const draftLongWords = findLongWords(draft.pages.join(" "), level.maxLetters);
+  log(`Draft: ${JSON.stringify(draft)}`);
   const firstDraft: StoryDraft = {
     ...draft,
-    text: draftText,
+    text: joinPages(draft.pages),
     prompt,
     raw,
-    draftIllegalWords,
-    illegalWords: draftIllegalWords,
+    draftLongWords,
+    longWords: draftLongWords,
     repaired: false,
     calls,
   };
-  if (draftIllegalWords.length === 0) return firstDraft;
+  if (draftLongWords.length === 0) return firstDraft;
 
   log(
-    `Illegal words: ${draftIllegalWords.map((item) => item.word).join(", ")}`
+    `Words over ${level.maxLetters} letters: ${draftLongWords.join(", ")}`
   );
 
   try {
     const repairResult = await generateText({
       model,
       system: STORY_SYSTEM_PROMPT,
-      prompt: buildStoryUserPrompt(
-        topic,
-        stage,
-        buildRepairHint(draftIllegalWords)
-      ),
+      prompt: buildRepairUserPrompt(topic, level, draft.pages, draftLongWords),
       temperature: STORY_TEMPERATURES.repair,
-      abortSignal,
+      reasoning: textReasoning(model).repair,
+      abortSignal: AbortSignal.any([
+        AbortSignal.timeout(REPAIR_TIMEOUT_MS),
+        ...(abortSignal ? [abortSignal] : []),
+      ]),
     });
     calls.push(repairResult);
-    const repaired = normalizeStory(repairResult.text.trim(), topic);
-    const repairedText = joinPages(repaired.pages);
-    const stillIllegal = findIllegalWords(repairedText, stage);
+    const pages = normalizeStory(repairResult.text.trim(), topic)?.pages;
+    if (!pages) {
+      log("Repair pass was unreadable; keeping first draft");
+      return firstDraft;
+    }
+    const longWords = findLongWords(pages.join(" "), level.maxLetters);
+    log(`Repair: ${JSON.stringify(pages)}`);
 
-    if (stillIllegal.length >= draftIllegalWords.length) {
+    if (longWords.length >= draftLongWords.length) {
       log("Repair pass did not improve the story; keeping first draft");
       return firstDraft;
     }
 
     log(
-      stillIllegal.length === 0
-        ? "Repair pass cleared illegal words"
-        : `Repair pass reduced illegal words to: ${stillIllegal
-            .map((item) => item.word)
-            .join(", ")}`
+      longWords.length === 0
+        ? "Repair pass cleared the long words"
+        : `Repair pass left long words: ${longWords.join(", ")}`
     );
     return {
       ...firstDraft,
-      ...repaired,
-      text: repairedText,
-      illegalWords: stillIllegal,
+      pages,
+      text: joinPages(pages),
+      longWords,
       repaired: true,
     };
   } catch (error) {
@@ -154,19 +171,24 @@ export async function writeStory({
 
 export async function planIllustrations({
   model,
+  topic,
   title,
+  cast,
   pages,
   abortSignal,
 }: {
   model: string;
+  topic: string;
   title: string;
+  cast: Record<string, string>;
   pages: string[];
   abortSignal?: AbortSignal;
 }): Promise<IllustrationPlan> {
   const result = await generateText({
     model,
-    prompt: buildArtUserPrompt(title, pages),
+    prompt: buildArtUserPrompt({ topic, title, cast, pages }),
     temperature: STORY_TEMPERATURES.art,
+    reasoning: textReasoning(model).art,
     abortSignal,
   });
   const art = normalizeArt(result.text.trim());
@@ -205,23 +227,31 @@ function parseJsonObject(text: string): unknown | null {
   }
 }
 
+/** Null when the model tried to send JSON but it cannot be read. */
 function normalizeStory(
   raw: string,
   fallbackTitle: string
-): { title: string; pages: string[] } {
+): { title: string; cast: Record<string, string>; pages: string[] } | null {
   const parsed = parseJsonObject(raw);
   const result = storyResponseSchema.safeParse(parsed);
 
   let title = fallbackTitle;
   let pages: string[] = [];
+  let cast: Record<string, string> = {};
 
   if (result.success) {
+    cast = result.data.cast ?? {};
     if (result.data.title?.trim()) {
       title = result.data.title.trim();
     }
     if (result.data.pages && result.data.pages.length > 0) {
       pages = result.data.pages
-        .map((page) => (typeof page === "string" ? page : page.text).trim())
+        .map((page) =>
+          (typeof page === "string" ? page : page.text)
+            // Some models copy the page label into the text.
+            .replace(/^\s*page \d+\s*:\s*/i, "")
+            .trim()
+        )
         .filter(Boolean);
     } else if (result.data.story?.trim()) {
       pages = splitIntoPages(result.data.story.trim(), 4);
@@ -229,6 +259,7 @@ function normalizeStory(
   }
 
   if (pages.length === 0) {
+    if (raw.includes("{")) return null;
     pages = splitIntoPages(raw, 4);
   }
 
@@ -236,7 +267,7 @@ function normalizeStory(
     pages.push(pages[pages.length - 1] || "");
   }
 
-  return { title, pages: pages.slice(0, 4) };
+  return { title, cast, pages: pages.slice(0, 4) };
 }
 
 function normalizeArt(raw: string): {

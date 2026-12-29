@@ -5,12 +5,12 @@ import {
 } from "./modelCatalog.js";
 import { createImageProxyToken } from "./imageProxyToken.js";
 import { getStoryBudget, hasGatewayAuth } from "./storyBudget.js";
-import { getPhonicsStage } from "./phonics/stages.js";
+import { getReadingLevel } from "./story/levels.js";
 import {
   planIllustrations,
   writeStory,
   type StoryDraft,
-} from "./phonics/_storyPipeline.js";
+} from "./story/_storyPipeline.js";
 
 interface VercelRequest extends IncomingMessage {
   query: Record<string, string | string[]>;
@@ -28,6 +28,8 @@ interface RequestBody {
   maxLetters: number;
   model?: string;
   imageModel?: string;
+  /** Set by the debug panel to get the prompt and raw model output back. */
+  debug?: boolean;
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -84,18 +86,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const modelName = resolveTextModelId(requestedModel);
     const imageModelName = resolveImageModelId(requestedImageModel);
-    const stage = getPhonicsStage(maxLetters);
+    const level = getReadingLevel(maxLetters);
     log(`Using text model: ${modelName}`);
     log(`Using image model: ${imageModelName}`);
-    log(`Phonics stage: ${stage.name}`);
+    log(`Reading level: ${level.name}`);
 
     let story: StoryDraft;
     try {
-      story = await writeStory({ model: modelName, topic, stage, log });
+      story = await writeStory({ model: modelName, topic, level, log });
     } catch (error) {
       return handleGatewayError(res, error, log);
     }
-    const { title, pages } = story;
+    const { title, cast, pages } = story;
 
     log(`Title: "${title}"`);
     log(`Pages: ${pages.length}`);
@@ -105,12 +107,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     try {
       log("Generating illustration prompts...");
-      const art = await planIllustrations({ model: modelName, title, pages });
+      const art = await planIllustrations({
+        model: modelName,
+        topic,
+        title,
+        cast,
+        pages,
+      });
       characters = art.characters;
       imagePrompts = art.imagePrompts;
       log(
         `Art model responded with ${Object.keys(characters).length} characters and ${imagePrompts.length} prompts`
       );
+      log(`Characters: ${JSON.stringify(characters)}`);
     } catch (error) {
       log(
         `Art pass skipped: ${
@@ -123,8 +132,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       buildImageProxyUrl(imagePrompt, imageModelName)
     );
 
-    const isDevMode =
-      process.env.NODE_ENV !== "production" && !process.env.VERCEL;
+    const includeModelOutput =
+      body.debug === true ||
+      (process.env.NODE_ENV !== "production" && !process.env.VERCEL);
 
     return res.status(200).json({
       title,
@@ -140,9 +150,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         imageModel: imageModelName,
         textApi: "ai-gateway",
         gatewayConfigured: hasGatewayAuth(),
-        phonicsStage: stage.name,
+        readingLevel: level.name,
+        cast,
         repaired: story.repaired,
-        ...(isDevMode && {
+        draftLongWords: story.draftLongWords,
+        longWords: story.longWords,
+        ...(includeModelOutput && {
           fullPrompt: story.prompt,
           rawResponse: story.raw,
         }),
@@ -236,5 +249,5 @@ function handleGatewayError(
 }
 
 export const config = {
-  maxDuration: 60,
+  maxDuration: 120,
 };

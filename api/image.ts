@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "http";
 import { generateImage } from "ai";
 import { parseImageProxyToken } from "./imageProxyToken.js";
-import { IMAGE_ASPECT_RATIO } from "./phonics/prompts.js";
+import { IMAGE_ASPECT_RATIO } from "./story/prompts.js";
 
 interface VercelRequest extends IncomingMessage {
   query: Record<string, string | string[]>;

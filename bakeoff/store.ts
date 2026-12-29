@@ -11,14 +11,15 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   buildArtUserPrompt,
+  buildRepairUserPrompt,
   buildStoryUserPrompt,
   IMAGE_ASPECT_RATIO,
   injectImagePrompt,
   STORY_SYSTEM_PROMPT,
-} from "../api/phonics/prompts.js";
-import { getPhonicsStage } from "../api/phonics/stages.js";
-import { buildRepairHint } from "../api/phonics/validate.js";
-import { STORY_TEMPERATURES } from "../api/phonics/_storyPipeline.js";
+} from "../api/story/prompts.js";
+import { textReasoning } from "../api/modelCatalog.js";
+import { getReadingLevel } from "../api/story/levels.js";
+import { STORY_TEMPERATURES } from "../api/story/_storyPipeline.js";
 import {
   IMAGE_CASES,
   STORY_CASES,
@@ -52,8 +53,8 @@ export type TextResult = ResultBase & {
   title: string;
   pages: string[];
   raw: string;
-  draftIllegalWords: string[];
-  illegalWords: string[];
+  draftLongWords: string[];
+  longWords: string[];
   repaired: boolean;
   imagePrompts: string[];
   sceneCount: number;
@@ -88,19 +89,22 @@ function keyOf(input: unknown): string {
 }
 
 function textKey(model: string, storyCase: StoryCase): string {
-  const stage = getPhonicsStage(storyCase.maxLetters);
-  const sampleWord = { word: "sample", reason: "" };
+  const { topic } = storyCase;
+  const level = getReadingLevel(storyCase.maxLetters);
   return keyOf([
     "text",
     model,
     STORY_TEMPERATURES,
+    textReasoning(model),
     STORY_SYSTEM_PROMPT,
-    buildStoryUserPrompt(
-      storyCase.topic,
-      stage,
-      buildRepairHint([sampleWord])
-    ),
-    buildArtUserPrompt("title", ["page"]),
+    buildStoryUserPrompt(topic, level),
+    buildRepairUserPrompt(topic, level, ["page"], ["sample"]),
+    buildArtUserPrompt({
+      topic,
+      title: "title",
+      cast: { name: "what it is" },
+      pages: ["page"],
+    }),
   ]);
 }
 

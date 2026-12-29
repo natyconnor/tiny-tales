@@ -1,12 +1,12 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { generateImage } from "ai";
-import { IMAGE_ASPECT_RATIO } from "../api/phonics/prompts.js";
-import { getPhonicsStage } from "../api/phonics/stages.js";
+import { IMAGE_ASPECT_RATIO } from "../api/story/prompts.js";
+import { getReadingLevel } from "../api/story/levels.js";
 import {
   planIllustrations,
   writeStory,
   type ModelCall,
-} from "../api/phonics/_storyPipeline.js";
+} from "../api/story/_storyPipeline.js";
 import type { PricingTable } from "../api/storyBudget.js";
 import {
   saveFailure,
@@ -69,7 +69,7 @@ async function runText(
   const story = await writeStory({
     model,
     topic: job.storyCase.topic,
-    stage: getPhonicsStage(job.storyCase.maxLetters),
+    level: getReadingLevel(job.storyCase.maxLetters),
     abortSignal,
   });
   // The app shrugs this off and shows the first draft. Here it would make a
@@ -77,7 +77,9 @@ async function runText(
   if (story.repairError) throw story.repairError;
   const art = await planIllustrations({
     model,
+    topic: job.storyCase.topic,
     title: story.title,
+    cast: story.cast,
     pages: story.pages,
     abortSignal,
   });
@@ -94,8 +96,8 @@ async function runText(
     title: story.title,
     pages: story.pages,
     raw: story.raw,
-    draftIllegalWords: story.draftIllegalWords.map((item) => item.word),
-    illegalWords: story.illegalWords.map((item) => item.word),
+    draftLongWords: story.draftLongWords,
+    longWords: story.longWords,
     repaired: story.repaired,
     imagePrompts: art.imagePrompts,
     sceneCount: art.sceneCount,
