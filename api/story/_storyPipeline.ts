@@ -9,6 +9,7 @@ import {
   buildArtUserPrompt,
   buildRepairUserPrompt,
   buildStoryUserPrompt,
+  charactersInScene,
   injectImagePrompt,
   STORY_SYSTEM_PROMPT,
 } from "./prompts.js";
@@ -61,7 +62,17 @@ const storyResponseSchema = z.object({
 
 const artResponseSchema = z.object({
   characters: z.record(z.string(), z.string()).optional(),
-  imagePrompts: z.array(z.string()).optional(),
+  scenes: z
+    .array(
+      z.union([
+        z.string().transform((scene) => ({ scene, characters: undefined })),
+        z.object({
+          scene: z.string(),
+          characters: z.array(z.string()).optional().catch(undefined),
+        }),
+      ])
+    )
+    .optional(),
 });
 
 export async function writeStory({
@@ -194,10 +205,14 @@ export async function planIllustrations({
   const art = normalizeArt(result.text.trim());
   return {
     characters: art.characters,
-    imagePrompts: pages.map((page, index) =>
-      injectImagePrompt(art.imagePrompts[index] || page, art.characters)
-    ),
-    sceneCount: art.imagePrompts.length,
+    imagePrompts: pages.map((page, index) => {
+      const scene = art.scenes[index] ?? { scene: page };
+      return injectImagePrompt(
+        scene.scene,
+        charactersInScene(scene, art.characters)
+      );
+    }),
+    sceneCount: art.scenes.length,
     calls: [result],
   };
 }
@@ -227,6 +242,10 @@ function parseJsonObject(text: string): unknown | null {
   }
 }
 
+// Some models copy the page label into the text.
+const stripPageLabel = (text: string) =>
+  text.replace(/^\s*page \d+\s*:\s*/i, "").trim();
+
 /** Null when the model tried to send JSON but it cannot be read. */
 function normalizeStory(
   raw: string,
@@ -247,10 +266,7 @@ function normalizeStory(
     if (result.data.pages && result.data.pages.length > 0) {
       pages = result.data.pages
         .map((page) =>
-          (typeof page === "string" ? page : page.text)
-            // Some models copy the page label into the text.
-            .replace(/^\s*page \d+\s*:\s*/i, "")
-            .trim()
+          stripPageLabel(typeof page === "string" ? page : page.text)
         )
         .filter(Boolean);
     } else if (result.data.story?.trim()) {
@@ -272,19 +288,22 @@ function normalizeStory(
 
 function normalizeArt(raw: string): {
   characters: Record<string, string>;
-  imagePrompts: string[];
+  scenes: { scene: string; names?: string[] }[];
 } {
   const parsed = parseJsonObject(raw);
   const result = artResponseSchema.safeParse(parsed);
   if (!result.success) {
-    return { characters: {}, imagePrompts: [] };
+    return { characters: {}, scenes: [] };
   }
 
   return {
     characters: result.data.characters ?? {},
-    imagePrompts: (result.data.imagePrompts ?? [])
-      .map((prompt) => prompt.trim())
-      .filter(Boolean)
+    scenes: (result.data.scenes ?? [])
+      .map(({ scene, characters }) => ({
+        scene: stripPageLabel(scene),
+        names: characters,
+      }))
+      .filter(({ scene }) => scene)
       .slice(0, 4),
   };
 }

@@ -3,7 +3,17 @@ import type { ReadingLevel } from "./levels.js";
 export const IMAGE_STYLE_PREFIX =
   "whimsical watercolor children's book illustration, no text, no letters, not photoreal";
 
-export const IMAGE_ASPECT_RATIO = "1:1";
+type ImageShape = { aspectRatio: "1:1" } | { size: "1216x896" };
+
+/**
+ * The picture shape to ask for. Recraft ignores `aspectRatio` and picks its own
+ * shape unless it is given a `size`; this is its closest to the app's 4:3 frames.
+ */
+export function imageShape(modelId: string): ImageShape {
+  return modelId.startsWith("recraft/")
+    ? { size: "1216x896" }
+    : { aspectRatio: "1:1" };
+}
 
 export const STORY_SYSTEM_PROMPT = `You write warm, fun picture-book stories for children who are learning to read.
 You always tell the story you were asked for. The characters, what they are, and what happens are never swapped for something easier to spell.
@@ -100,12 +110,49 @@ ${numberPages(pages)}
 ${castList ? `\nWho and what the words on the pages mean:\n${castList}\n` : ""}
 The pages use very short words, so they may not say what a character is. The idea does. Draw the characters and things from the idea, never a different animal or person.
 
-Characters may use any descriptive words. Start each description with what the character is, and keep it under 35 words.
+The illustrator draws each page without seeing the others, so anything you leave out changes from page to page. Characters only stay the same if their descriptions are exact.
 
-Each scene describes one page in plain English (setting, action, faces). The illustrator sees one scene at a time and does not know the names, so say what each character is as well as its name. Keep each scene under 45 words. Do not start with a style prefix.
+CHARACTERS
+- Only the people and animals in the story, usually 1 to 3 and never more than 4. Do not add any: if nobody is said to make a noise, show the thing making it. Not objects, places or sounds.
+- Name each one by what it really is in the idea, not the short word the pages use, in 2 or 3 plain words, such as "gray rabbit" or "mother unicorn". No proper names. Every name is different.
+- Describe only what can be drawn and never changes: the kind of animal or person, size or age, exact fur, skin or hair color, eye color, one special marking, and one plain piece of clothing the story does not mention, with its color. If two are the same kind, give them clearly different colors.
+- Choose one definite answer for everything. Never "colorful", "shimmering" or "perhaps".
+- Things from the story, such as a hat that gets lost or a gift, go in the scenes and never in a description. A description is drawn on every page, so the lost hat would never look lost.
+- Leave out moods, faces, poses, actions and personality. Those belong in the scenes.
+- Keep each description under 35 words.
+- A group that is always together, such as three cubs, is one character. Say how many there are and that they look alike.
+
+SCENES
+- One for each page, in plain English: setting, action, and each character's face. Under 45 words.
+- Call each character by its exact name from your list, every time, and do not describe its looks again.
+- "characters" lists only the names of those seen on that page.
+- Say where it is on every page: the place, season and time of day, in the same words until the story moves. Never write "the same meadow", because the illustrator has not seen the other pages.
+- Do not start with a style prefix.
 
 Return JSON:
-{"characters":{"Name":"full visual description"},"imagePrompts":["scene 1","scene 2","scene 3","scene 4"]}`;
+{"characters":{"name":"what it looks like"},"scenes":[{"characters":["name"],"scene":"where it is and what happens"}]}
+"scenes" has exactly 4 entries, in page order.`;
+}
+
+/** The character sheets for one page, so nobody is drawn on a page they are not in. */
+export function charactersInScene(
+  { scene, names }: { scene: string; names?: string[] },
+  characters: Record<string, string>
+): Record<string, string> {
+  const listed = names?.map((name) => name.trim().toLowerCase());
+  const text = scene.toLowerCase();
+  const seen = Object.entries(characters).filter(([name]) => {
+    const key = name.trim().toLowerCase();
+    return listed?.includes(key) || text.includes(key);
+  });
+  // No match when the scene should have some means the names were garbled.
+  const everyone = seen.length === 0 && listed?.length !== 0;
+  return Object.fromEntries(
+    (everyone ? Object.entries(characters) : seen).map(([name, look]) => [
+      name,
+      `${name}: ${look.trim().replace(/[.;,]+$/, "")}`,
+    ])
+  );
 }
 
 function numberPages(pages: string[]): string {
