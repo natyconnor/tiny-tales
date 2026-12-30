@@ -13,8 +13,8 @@ import {
   buildArtUserPrompt,
   buildRepairUserPrompt,
   buildStoryUserPrompt,
+  imageShape,
   injectImagePrompt,
-  squareImage,
   STORY_SYSTEM_PROMPT,
 } from "../api/story/prompts.js";
 import { textReasoning } from "../api/modelCatalog.js";
@@ -136,7 +136,7 @@ export function allJobs(): Job[] {
             "image",
             model.id,
             prompt,
-            ...Object.values(squareImage(model.id)),
+            ...Object.values(imageShape(model.id)),
           ]),
           model,
           caseId: imageCase.id,

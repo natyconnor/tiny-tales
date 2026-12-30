@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "http";
 import { generateImage } from "ai";
 import { parseImageProxyToken } from "./imageProxyToken.js";
-import { squareImage } from "./story/prompts.js";
+import { imageShape } from "./story/prompts.js";
 
 interface VercelRequest extends IncomingMessage {
   query: Record<string, string | string[]>;
@@ -48,7 +48,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const result = await generateImage({
       model: payload.model,
       prompt: payload.prompt,
-      ...squareImage(payload.model),
+      ...imageShape(payload.model),
     });
 
     const image = result.images[0];

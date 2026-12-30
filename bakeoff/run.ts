@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { generateImage } from "ai";
-import { squareImage } from "../api/story/prompts.js";
+import { imageShape } from "../api/story/prompts.js";
 import { getReadingLevel } from "../api/story/levels.js";
 import {
   planIllustrations,
@@ -116,7 +116,7 @@ async function runImage(
   const output = await generateImage({
     model: job.model.id,
     prompt: job.prompt,
-    ...squareImage(job.model.id),
+    ...imageShape(job.model.id),
     // Retries are handled below, where they count towards the cap.
     maxRetries: 0,
     abortSignal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),

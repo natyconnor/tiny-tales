@@ -230,7 +230,7 @@ export default function StoryDisplay({
                 >
                   {/* Image */}
                   <div
-                    className={`story-image relative aspect-square rounded-2xl overflow-hidden bg-gradient-to-br ${
+                    className={`relative aspect-[4/3] rounded-2xl overflow-hidden bg-gradient-to-br ${
                       bgColors[index % bgColors.length]
                     } mb-3`}
                   >

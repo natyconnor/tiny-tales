@@ -3,15 +3,15 @@ import type { ReadingLevel } from "./levels.js";
 export const IMAGE_STYLE_PREFIX =
   "whimsical watercolor children's book illustration, no text, no letters, not photoreal";
 
-type ImageShape = { aspectRatio: "1:1" } | { size: "1024x1024" };
+type ImageShape = { aspectRatio: "1:1" } | { size: "1216x896" };
 
 /**
- * Asks for a square picture in the form the model understands. Recraft ignores
- * `aspectRatio` and picks its own shape unless it is given a `size`.
+ * The picture shape to ask for. Recraft ignores `aspectRatio` and picks its own
+ * shape unless it is given a `size`; this is its closest to the app's 4:3 frames.
  */
-export function squareImage(modelId: string): ImageShape {
+export function imageShape(modelId: string): ImageShape {
   return modelId.startsWith("recraft/")
-    ? { size: "1024x1024" }
+    ? { size: "1216x896" }
     : { aspectRatio: "1:1" };
 }
 

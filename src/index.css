@@ -153,12 +153,10 @@ body {
     margin-bottom: 24px !important;
   }
 
-  .story-image {
-    max-width: 300px;
-    margin-inline: auto;
-  }
-
   .story-page img {
+    width: 100% !important;
+    max-height: 300px !important;
+    object-fit: cover !important;
     opacity: 1 !important;
     border-radius: 12px !important;
     border: 2px solid #E5E7EB;
