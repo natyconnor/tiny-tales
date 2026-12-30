@@ -13,8 +13,8 @@ import {
   buildArtUserPrompt,
   buildRepairUserPrompt,
   buildStoryUserPrompt,
-  IMAGE_ASPECT_RATIO,
   injectImagePrompt,
+  squareImage,
   STORY_SYSTEM_PROMPT,
 } from "../api/story/prompts.js";
 import { textReasoning } from "../api/modelCatalog.js";
@@ -132,7 +132,12 @@ export function allJobs(): Job[] {
       imagePrompts(imageCase).map(
         (prompt, scene): Job => ({
           kind: "image",
-          key: keyOf(["image", model.id, prompt, IMAGE_ASPECT_RATIO]),
+          key: keyOf([
+            "image",
+            model.id,
+            prompt,
+            ...Object.values(squareImage(model.id)),
+          ]),
           model,
           caseId: imageCase.id,
           scene,

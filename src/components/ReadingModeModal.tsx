@@ -132,7 +132,7 @@ export default function ReadingModeModal({
               className="flex flex-col items-center gap-6"
             >
               {/* Large Image */}
-              <div className="w-full max-w-2xl aspect-[4/3] rounded-2xl overflow-hidden shadow-xl border-4 border-purple-200 bg-gradient-to-br from-pink-100 to-purple-100">
+              <div className="w-full max-w-[min(42rem,55vh)] aspect-square rounded-2xl overflow-hidden shadow-xl border-4 border-purple-200 bg-gradient-to-br from-pink-100 to-purple-100">
                 {currentDisplayImage ? (
                   <img
                     src={currentDisplayImage}
