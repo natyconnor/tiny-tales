@@ -202,12 +202,12 @@ function header({ model, alias }, shown) {
 function storyCell(output, shown) {
   const { result, failure } = output ?? {};
   if (!result) return el("td", { className: failure ? "small warn" : "small" }, failure ? failureText(failure, shown) : "Not generated yet");
-  const { illegalWords, draftIllegalWords } = result;
+  const { longWords, draftLongWords } = result;
   const facts = [];
-  if (illegalWords.length) {
-    facts.push(el("div", { className: "warn", textContent: `${plural(illegalWords.length, "off-level word")}: ${illegalWords.join(", ")}` }));
+  if (longWords.length) {
+    facts.push(el("div", { className: "warn", textContent: `${plural(longWords.length, "word")} over the limit: ${longWords.join(", ")}` }));
   } else {
-    facts.push(el("div", { textContent: draftIllegalWords.length ? "All words on level, after a second try" : "All words on level first time" }));
+    facts.push(el("div", { textContent: draftLongWords.length ? "All words fit, after a second try" : "All words fit first time" }));
   }
   const slow = result.ms > data.appTimeLimitMs;
   facts.push(el("div", {

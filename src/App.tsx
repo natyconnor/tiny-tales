@@ -37,9 +37,8 @@ import { useBudget } from "./hooks/useBudget";
 import { useModels } from "./hooks/useModels";
 import { IMAGE_SAFETY_HINT, useStoryImages } from "./hooks/useStoryImages";
 import { useStoryHistory } from "./hooks/useStoryHistory";
+import { DEBUG_ENABLED } from "./utils/debugMode";
 import { loadSettings, type UserSettings } from "./utils/settingsStorage";
-
-const IS_DEV = import.meta.env.DEV;
 
 function slugifyTopic(value: string): string {
   return value
@@ -389,6 +388,7 @@ function App() {
         maxLetters,
         model,
         imageModel,
+        ...(DEBUG_ENABLED && { debug: true }),
       };
       const fetchStart = Date.now();
 
@@ -422,7 +422,7 @@ function App() {
             "AI Gateway authentication failed. Check your AI_GATEWAY_API_KEY.";
         }
 
-        if (IS_DEV) {
+        if (DEBUG_ENABLED) {
           debugLog.push({
             type: "generate",
             label: `Generate: "${trimmedTopic}" — FAILED (${response.status})`,
@@ -438,7 +438,7 @@ function App() {
       const data = await response.json();
       if (requestId !== generationRequestIdRef.current) return;
 
-      if (IS_DEV) {
+      if (DEBUG_ENABLED) {
         debugLog.push({
           type: "generate",
           label: `Generate: "${trimmedTopic}"`,
@@ -874,7 +874,7 @@ function App() {
         </motion.footer>
       </div>
 
-      {IS_DEV && <DebugPanel />}
+      {DEBUG_ENABLED && <DebugPanel />}
     </div>
   );
 }

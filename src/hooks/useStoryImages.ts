@@ -12,9 +12,9 @@ import {
   captureImageToDataUrl,
   captureLoadedImagesFromDom,
 } from "../utils/imageCapture";
+import { DEBUG_ENABLED } from "../utils/debugMode";
 import { pushDebugEntry } from "./useDebugLog";
 
-const IS_DEV = import.meta.env.DEV;
 
 const IMAGE_RETRY_HINT_MS = 15000;
 const IMAGE_SAFETY_REJECTION_PATTERNS = [
@@ -222,7 +222,7 @@ export function useStoryImages({
             return;
           }
 
-          if (IS_DEV) {
+          if (DEBUG_ENABLED) {
             pushDebugEntry({
               type: "image",
               label: `Image ${index + 1}: loaded (${(imageBlob.size / 1024).toFixed(0)} KB)`,
@@ -292,7 +292,7 @@ export function useStoryImages({
           failureMessage = "Image could not be generated for this scene. You can retry this image.";
         }
 
-        if (IS_DEV) {
+        if (DEBUG_ENABLED) {
           pushDebugEntry({
             type: "image",
             label: `Image ${index + 1}: ${blockedBySafety ? "BLOCKED" : "FAILED"} (${response.status})`,
@@ -357,7 +357,7 @@ export function useStoryImages({
           return;
         }
 
-        if (IS_DEV) {
+        if (DEBUG_ENABLED) {
           pushDebugEntry({
             type: "image",
             label: `Image ${index + 1}: network error`,

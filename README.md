@@ -68,6 +68,7 @@ A magical reading exercise generator for kids! Create simple, engaging stories w
 - **Terminals**: You need `npx convex dev` (Convex backend) and `pnpm dev:all` (frontend + API) running
 - **Alternative**: Run `pnpm dev:api` and `pnpm dev` separately if you prefer
 - **API port**: Override with `API_PORT` env variable
+- **Debug panel**: Always on locally. In production, open the app with `?debug=1` to see each request with its full prompt and raw model output
 - **Budget**: The UI shows remaining AI Gateway credit and an estimate for the selected story + image models. Generation stops only when credits are exhausted.
 
 ## 🧪 Comparing Models

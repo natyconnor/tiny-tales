@@ -2,13 +2,13 @@ import type { IncomingMessage, ServerResponse } from "http";
 import { generateText } from "ai";
 import { IDEA_TEXT_MODEL_ID } from "./modelCatalog.js";
 import { fetchRemainingCredits, hasGatewayAuth } from "./storyBudget.js";
-import { getPhonicsStage } from "./phonics/stages.js";
+import { getReadingLevel } from "./story/levels.js";
 import {
   buildIdeaUserPrompt,
   cleanIdeaText,
   IDEA_SYSTEM_PROMPT,
   pickIdeaSpice,
-} from "./phonics/ideaPrompt.js";
+} from "./story/ideaPrompt.js";
 
 interface VercelRequest extends IncomingMessage {
   query: Record<string, string | string[]>;
@@ -67,14 +67,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
 
-    const stage = getPhonicsStage(maxLetters);
-    const spice = pickIdeaSpice(stage);
+    const level = getReadingLevel(maxLetters);
+    const spice = pickIdeaSpice();
     const recent = parseRecent(body.recent);
 
     const result = await generateText({
       model: IDEA_TEXT_MODEL_ID,
       system: IDEA_SYSTEM_PROMPT,
-      prompt: buildIdeaUserPrompt(stage, spice, recent),
+      prompt: buildIdeaUserPrompt(level, spice, recent),
       temperature: 1,
     });
 

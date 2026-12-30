@@ -19,9 +19,30 @@ export const DEFAULT_TEXT_MODELS: CuratedModelOption[] = [
   {
     id: "alibaba/qwen4-35b-a3b",
     name: "Qwen 4 35B",
-    description: "Takes longer, sticks to the word list",
+    description: "Takes longer, tells fuller stories",
   },
 ];
+
+type Reasoning = "provider-default" | "none" | "low";
+
+/**
+ * How much hidden thinking a model may do before it answers. Left alone, Qwen
+ * can think for over a minute about one short story. Without thinking it writes
+ * well in seconds but drifts past the letter limit, so only the repair thinks.
+ */
+export function textReasoning(modelId: string): {
+  draft: Reasoning;
+  repair: Reasoning;
+  art: Reasoning;
+} {
+  return modelId.startsWith("alibaba/")
+    ? { draft: "none", repair: "low", art: "none" }
+    : {
+        draft: "provider-default",
+        repair: "provider-default",
+        art: "provider-default",
+      };
+}
 
 export const IDEA_TEXT_MODEL_ID = DEFAULT_TEXT_MODELS[0].id;
 
