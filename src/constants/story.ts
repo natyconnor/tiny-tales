@@ -59,7 +59,7 @@ export const IDEA_HINT =
  * Used when /api/idea is unavailable. Ideas can use any language: only the
  * finished story has to fit the letter limit.
  */
-export const PROMPT_IDEAS: Record<number, { emoji: string; ideas: string[] }> =
+const PROMPT_IDEAS: Record<number, { emoji: string; ideas: string[] }> =
   {
     3: {
       emoji: "🐣",

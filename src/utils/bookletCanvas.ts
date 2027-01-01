@@ -331,7 +331,7 @@ const drawPanel = async ({
   }
 };
 
-export const renderBookletCanvas = async ({
+const renderBookletCanvas = async ({
   topic,
   imageDataUrls,
   segments: rawSegments,

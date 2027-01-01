@@ -7,7 +7,7 @@ export type UserSettings = {
   allCaps: boolean;
 };
 
-export const DEFAULT_SETTINGS: UserSettings = {
+const DEFAULT_SETTINGS: UserSettings = {
   maxLetters: 5,
   model: "google/gemini-2.5-flash-lite",
   imageModel: "bfl/flux-kontext-pro",

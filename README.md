@@ -116,6 +116,8 @@ Shared story links (`/s/:id`) are handled by the SPA rewrite in `vercel.json`.
 tiny-tales/
 ├── api/
 │   ├── generate.ts      # Story generation endpoint
+│   ├── idea.ts          # Story idea endpoint
+│   ├── story/           # Prompts, reading levels, validation, pipeline
 │   ├── image.ts         # Server-side image proxy endpoint
 │   ├── imageProxyToken.ts # HMAC signing helpers for proxy URLs
 │   ├── modelCatalog.ts  # Curated AI Gateway models
