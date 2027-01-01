@@ -108,7 +108,7 @@ function textKey(model: string, storyCase: StoryCase): string {
   ]);
 }
 
-export function imagePrompts(imageCase: ImageCase): string[] {
+function imagePrompts(imageCase: ImageCase): string[] {
   return imageCase.pages.map((page) =>
     injectImagePrompt(page.scene, imageCase.characters)
   );

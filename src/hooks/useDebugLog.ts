@@ -48,7 +48,7 @@ export function pushDebugEntry(
   return id;
 }
 
-export function clearDebugEntries(): void {
+function clearDebugEntries(): void {
   entries = [];
   emit();
 }
